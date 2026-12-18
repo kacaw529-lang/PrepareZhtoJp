@@ -6,9 +6,8 @@
 <title>中日語音翻譯</title>
 <!-- ============================================
   中日語音翻譯 APP
-  版本 v2.0.0 ／ 2026-12-18
-  三年級簡化版：學生只看到「輸入、說話、翻譯、結果」
-  語氣／語速／短語／紀錄／上傳／匯出 → 全部收進老師設定
+  版本 v2.1.0 ／ 2026-12-18
+  新增：我的句子清單（回到主畫面）＋ 錄影提示機
   詳細改動請見「部署指南.md」與「開發備忘.md」
 ============================================= -->
 <style>
@@ -49,7 +48,6 @@ header h1{font-size:20px;font-weight:600}
 .gear-btn{width:46px;height:46px;border-radius:50%;padding:0;justify-content:center;
   border:0.5px solid var(--border2);background:var(--surface);color:var(--text2)}
 
-/* ===== 主體：單欄、置中 ===== */
 main{flex:1;width:100%;max-width:720px;margin:0 auto;padding:18px 16px 40px;
   display:flex;flex-direction:column;gap:16px}
 .card{background:var(--surface);border:0.5px solid var(--border);
@@ -69,14 +67,38 @@ button{cursor:pointer;font-family:inherit;border-radius:var(--radius);
 button:hover{background:var(--surface2)}
 button:active{transform:scale(0.97)}
 button:disabled{opacity:.45;cursor:not-allowed}
-.big-btn{height:62px;font-size:19px;font-weight:600;border-radius:var(--radius)}
+.big-btn{height:62px;font-size:19px;font-weight:600}
 #mic-btn{background:var(--teal-bg);color:var(--teal-text);border-color:var(--teal-border)}
 #mic-btn.recording{background:var(--red-bg);color:var(--red-text);border-color:#e24b4a;
   animation:pulse 1s infinite}
 #translate-btn{background:var(--surface2);color:var(--text);border-color:var(--border2)}
 .hint{font-size:13px;color:var(--text3);margin-top:10px;text-align:center}
+.error-box{background:var(--red-bg);color:var(--red-text);border-radius:var(--radius);
+  padding:12px 16px;font-size:16px;margin-top:12px;display:none;line-height:1.5}
 
-/* ===== 翻譯結果：浮動卡片，不受鍵盤遮擋 ===== */
+/* ===== 我的句子 ===== */
+.list-head{display:flex;justify-content:space-between;align-items:center;
+  gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.list-title{font-size:16px;font-weight:600}
+.list-count{color:var(--text3);font-weight:400;font-size:15px}
+#start-prompter{height:48px;font-size:16px;font-weight:600;
+  background:var(--teal-bg);color:var(--teal-text);border-color:var(--teal-border);padding:0 18px}
+.sent-list{display:flex;flex-direction:column;gap:8px}
+.sent-item{display:flex;align-items:center;gap:10px;padding:12px 12px;
+  border-radius:var(--radius);border:0.5px solid var(--border);background:var(--surface2)}
+.sent-no{font-size:13px;color:var(--text3);min-width:20px;text-align:center;flex-shrink:0}
+.sent-body{flex:1;min-width:0;cursor:pointer}
+.sent-zh{font-size:16px;line-height:1.4}
+.sent-jp{font-size:13px;color:var(--text2);margin-top:3px;line-height:1.4}
+.icon-btn{width:44px;height:44px;padding:0;border-radius:50%;flex-shrink:0;
+  border:none;background:none;color:var(--text3)}
+.icon-btn:hover{background:var(--border);color:var(--text)}
+.empty-note{color:var(--text3);font-size:15px;text-align:center;padding:22px 0;line-height:1.6}
+.list-foot{margin-top:14px;display:flex;justify-content:center}
+#new-set{font-size:14px;color:var(--text2);border:none;background:none}
+#new-set:hover{background:var(--surface2)}
+
+/* ===== 翻譯結果浮動卡片 ===== */
 .result-float{position:fixed;top:10px;left:50%;
   transform:translateX(-50%) translateY(-130%);
   width:calc(100% - 20px);max-width:680px;z-index:900;
@@ -89,8 +111,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .result-float.show{transform:translateX(-50%) translateY(0);opacity:1;pointer-events:auto}
 .float-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 .float-top .lbl{font-size:13px;color:var(--text3);font-weight:500}
-.icon-x{width:40px;height:40px;border-radius:50%;padding:0;justify-content:center;
-  border:none;background:none;color:var(--text3);font-size:24px;line-height:1}
+.icon-x{width:44px;height:44px;border-radius:50%;padding:0;justify-content:center;
+  border:none;background:none;color:var(--text3);font-size:26px;line-height:1}
 .icon-x:hover{background:var(--surface2);color:var(--text)}
 .zh-line{font-size:17px;color:var(--text2);margin-bottom:12px;
   padding-bottom:12px;border-bottom:0.5px solid var(--border)}
@@ -107,16 +129,37 @@ button:disabled{opacity:.45;cursor:not-allowed}
   min-height:120px;gap:14px;color:var(--text2);font-size:15px}
 .spin-circle{width:30px;height:30px;border:3px solid var(--border2);
   border-top-color:var(--teal-border);border-radius:50%;animation:spin .8s linear infinite}
-.error-box{background:var(--red-bg);color:var(--red-text);border-radius:var(--radius);
-  padding:12px 16px;font-size:16px;margin-top:12px;display:none;line-height:1.5}
 
-/* ===== 常用短語（預設隱藏，老師可開啟） ===== */
+/* ===== 錄影提示機（全螢幕） ===== */
+.prompter{position:fixed;inset:0;z-index:1100;background:var(--bg);
+  display:none;flex-direction:column;padding:18px 20px 24px}
+.prompter.show{display:flex}
+.pr-top{display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.pr-count{font-size:15px;color:var(--text2)}
+.pr-mid{flex:1;display:flex;flex-direction:column;justify-content:center;
+  max-width:860px;width:100%;margin:0 auto;padding:16px 0;overflow-y:auto}
+.pr-label{font-size:14px;color:var(--text3);margin-bottom:12px}
+.pr-zh{font-size:clamp(28px,6.5vw,46px);font-weight:600;line-height:1.45;
+  margin-bottom:22px;word-break:break-word}
+.pr-jp{font-size:17px;color:var(--text2);line-height:1.5;
+  padding-top:16px;border-top:0.5px solid var(--border)}
+.pr-bottom{flex-shrink:0;max-width:860px;width:100%;margin:0 auto}
+#pr-play{width:100%;height:74px;font-size:22px;font-weight:600;
+  background:var(--teal-bg);color:var(--teal-text);border-color:var(--teal-border);
+  margin-bottom:10px}
+#pr-play.playing{background:var(--teal-border);color:#fff}
+.pr-nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pr-nav button{height:56px;font-size:17px}
+#pr-next{font-weight:600}
+
+/* ===== 常用短語 ===== */
 #phrase-card{display:none}
 .phrase-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.phrase-tab-btn{font-size:14px;padding:8px 14px;border-radius:24px;
+.phrase-tab-btn{font-size:14px;padding:8px 14px;border-radius:24px;min-height:40px;
   border:0.5px solid var(--border2);background:var(--surface2);color:var(--text2);
-  font-family:inherit;cursor:pointer;min-height:40px}
-.phrase-tab-btn.active{background:var(--teal-bg);color:var(--teal-text);border-color:var(--teal-border);font-weight:600}
+  font-family:inherit;cursor:pointer}
+.phrase-tab-btn.active{background:var(--teal-bg);color:var(--teal-text);
+  border-color:var(--teal-border);font-weight:600}
 .phrase-list{display:flex;flex-wrap:wrap;gap:8px}
 .phrase-chip{font-size:16px;padding:12px 18px;border-radius:24px;min-height:48px;
   border:0.5px solid var(--border);background:var(--surface2);color:var(--text);
@@ -124,7 +167,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .phrase-chip:hover{background:var(--teal-bg);color:var(--teal-text);border-color:var(--teal-border)}
 .sec-title{font-size:14px;color:var(--text3);font-weight:500;margin-bottom:12px}
 
-/* ===== 老師設定（整頁覆蓋） ===== */
+/* ===== 老師設定 ===== */
 .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:1000;
   display:none;padding:16px;overflow-y:auto}
 .overlay.show{display:block}
@@ -136,7 +179,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .set-block{padding:16px 0;border-top:0.5px solid var(--border)}
 .set-label{font-size:15px;font-weight:600;margin-bottom:4px}
 .set-desc{font-size:13px;color:var(--text3);margin-bottom:12px;line-height:1.5}
-
 .tone-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tone-btn{border-radius:var(--radius);border:0.5px solid var(--border2);
   background:var(--surface2);color:var(--text2);font-size:13px;padding:10px 4px;
@@ -149,11 +191,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tone-btn.active-friendly{background:var(--green-bg);color:var(--green-text);border-color:#639922;font-weight:600}
 .tone-btn.active-casual{background:var(--amber-bg);color:var(--amber-text);border-color:var(--amber-border);font-weight:600}
 .tone-btn.active-direct{background:var(--surface);color:var(--text);border-color:var(--border2);font-weight:600}
-
 .rate-row{display:flex;align-items:center;gap:10px}
 .rate-row input[type=range]{flex:1;accent-color:var(--teal-border);height:30px;cursor:pointer}
 .rate-marks{display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-top:4px}
-
 .switch-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .switch{position:relative;width:52px;height:30px;flex-shrink:0}
 .switch input{opacity:0;width:0;height:0}
@@ -163,27 +203,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
   background:#fff;border-radius:50%;transition:.2s}
 .switch input:checked + .slider-ui{background:var(--teal-border)}
 .switch input:checked + .slider-ui::before{transform:translateX(22px)}
-
 .row-btns{display:flex;gap:8px;flex-wrap:wrap}
 .row-btns button{min-height:44px;font-size:14px}
-.history-list{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;margin-top:12px}
-.history-item{display:flex;justify-content:space-between;align-items:center;gap:8px;
-  padding:10px 12px;border-radius:var(--radius);border:0.5px solid var(--border);
-  background:var(--surface2);cursor:pointer}
-.history-item:hover{background:var(--bg)}
-.history-item .zh{font-size:14px}
-.history-item .jp{font-size:13px;color:var(--text2);margin-top:2px}
-.tone-mini{font-size:11px;padding:1px 8px;border-radius:12px;margin-left:6px;vertical-align:middle}
-.tag-polite{background:var(--teal-bg);color:var(--teal-text)}
-.tag-formal{background:var(--blue-bg);color:var(--blue-text)}
-.tag-humble{background:var(--purple-bg);color:var(--purple-text)}
-.tag-friendly{background:var(--green-bg);color:var(--green-text)}
-.tag-casual{background:var(--amber-bg);color:var(--amber-text)}
-.tag-direct{background:var(--surface2);color:var(--text2)}
-.play-mini{border:none!important;background:none!important;color:var(--text3);
-  width:40px;height:40px;padding:0;border-radius:50%;flex-shrink:0}
-.play-mini:hover{background:var(--border)!important;color:var(--text)!important}
-.empty-note{color:var(--text3);font-size:14px;text-align:center;padding:18px 0}
 
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
@@ -208,7 +229,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 </header>
 
 <main>
-  <!-- 輸入區 -->
+  <!-- 輸入 -->
   <div class="card">
     <textarea id="input-text" placeholder="在這裡輸入中文，或按下面的「說話」"></textarea>
     <div class="main-btns">
@@ -226,7 +247,23 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <div id="error-box" class="error-box"></div>
   </div>
 
-  <!-- 常用短語（老師設定可開啟） -->
+  <!-- 我的句子 -->
+  <div class="card">
+    <div class="list-head">
+      <span class="list-title">我的句子 <span class="list-count" id="sent-count">0</span></span>
+      <button id="start-prompter">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="5 3 19 12 5 21 5 3"/>
+        </svg>開始提示
+      </button>
+    </div>
+    <div class="sent-list" id="sent-list"></div>
+    <div class="list-foot" id="list-foot" style="display:none">
+      <button id="new-set">清空，重新準備一組</button>
+    </div>
+  </div>
+
+  <!-- 常用短語 -->
   <div class="card" id="phrase-card">
     <div class="sec-title">常用短語</div>
     <div class="phrase-tabs" id="phrase-tabs"></div>
@@ -234,13 +271,46 @@ button:disabled{opacity:.45;cursor:not-allowed}
   </div>
 </main>
 
-<!-- 翻譯結果浮動卡片 -->
+<!-- 翻譯結果 -->
 <div class="result-float" id="result-float" role="dialog" aria-label="翻譯結果">
   <div class="float-top">
     <span class="lbl">日語說法</span>
     <button class="icon-x" id="close-result" aria-label="關閉">×</button>
   </div>
   <div id="result-content"></div>
+</div>
+
+<!-- 錄影提示機 -->
+<div class="prompter" id="prompter" role="dialog" aria-label="錄影提示機">
+  <div class="pr-top">
+    <span class="pr-count" id="pr-count">第 1 句 / 共 1 句</span>
+    <button class="icon-x" id="pr-close" aria-label="結束提示">×</button>
+  </div>
+  <div class="pr-mid">
+    <div class="pr-label">先唸這句中文</div>
+    <div class="pr-zh" id="pr-zh"></div>
+    <div class="pr-jp" id="pr-jp"></div>
+  </div>
+  <div class="pr-bottom">
+    <button id="pr-play">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+      </svg>播放日語
+    </button>
+    <div class="pr-nav">
+      <button id="pr-prev">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+        </svg>上一句
+      </button>
+      <button id="pr-next">下一句
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+        </svg>
+      </button>
+    </div>
+  </div>
 </div>
 
 <!-- 老師設定 -->
@@ -267,7 +337,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
     <div class="set-block">
       <div class="set-label">播放語速 <span id="rate-label" style="font-weight:400;color:var(--text2)">慢速</span></div>
-      <div class="set-desc">三年級跟讀建議 ×0.75。</div>
+      <div class="set-desc">三年級跟讀建議 ×0.75。錄影時可視影片節奏調整。</div>
       <div class="rate-row">
         <span style="font-size:12px;color:var(--text3)">慢</span>
         <input type="range" id="rate-slider" min="0.5" max="1.5" step="0.25" value="0.75">
@@ -280,7 +350,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <div class="switch-row">
         <div>
           <div class="set-label">顯示常用短語</div>
-          <div class="set-desc" style="margin-bottom:0">開啟後，學生畫面下方會出現 42 句人工校對過的日語短語，點一下就唸。</div>
+          <div class="set-desc" style="margin-bottom:0">開啟後，學生畫面下方會出現 42 句人工校對過的日語短語，點一下就加進句子清單並唸出來。</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="phrase-switch">
@@ -290,8 +360,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
     </div>
 
     <div class="set-block">
-      <div class="set-label">翻譯紀錄</div>
-      <div class="set-desc">自動保存最近 200 筆。點任一筆可重看並播放。</div>
+      <div class="set-label">句子管理</div>
+      <div class="set-desc">句子清單會自動保存在這台裝置，最多 200 句。</div>
       <div class="row-btns">
         <button id="upload-btn">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -304,7 +374,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
           </svg>匯出 TXT
         </button>
-        <button id="clear-history-btn">清除紀錄</button>
+        <button id="clear-all-btn">清空全部句子</button>
       </div>
       <div id="batch-progress" style="display:none;margin-top:12px;padding:10px 14px;background:var(--teal-bg);border-radius:var(--radius);font-size:13px;color:var(--teal-text)">
         <span id="batch-text">處理中…</span>
@@ -312,11 +382,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
           <div id="batch-bar" style="height:100%;width:0%;background:var(--teal-text);transition:width .3s"></div>
         </div>
       </div>
-      <div class="history-list" id="history-list"></div>
     </div>
 
     <div class="set-block" style="padding-bottom:0">
-      <div style="font-size:12px;color:var(--text3);text-align:center">版本 v2.0.0 ／ 2026-12-18</div>
+      <div style="font-size:12px;color:var(--text3);text-align:center">版本 v2.1.0 ／ 2026-12-18</div>
     </div>
   </div>
 </div>
@@ -330,25 +399,30 @@ const translateBtn=document.getElementById("translate-btn");
 const errorBox=document.getElementById("error-box");
 const resultFloat=document.getElementById("result-float");
 const resultContent=document.getElementById("result-content");
-const historyList=document.getElementById("history-list");
+const sentListEl=document.getElementById("sent-list");
+const sentCountEl=document.getElementById("sent-count");
+const listFoot=document.getElementById("list-foot");
 const phraseCard=document.getElementById("phrase-card");
 const overlay=document.getElementById("settings-overlay");
+const prompter=document.getElementById("prompter");
 
-/* ========== 狀態 ========== */
-let recording=false, recognitionObj=null, history=[];
+/* ========== 狀態 ==========
+   sentences 依「準備順序」排列（舊 → 新），提示機直接照這個順序播。 */
+let recording=false, recognitionObj=null;
+let sentences=[];
 let selectedTone="polite", speechRate=0.75, showPhrases=false, selectedPhraseTab=0;
+let prIndex=0;
 
-const HISTORY_KEY="zhjp_history";
+const SENT_KEY="zhjp_sentences";      // v2.1.0 起使用，順序為舊→新
+const OLD_HISTORY_KEY="zhjp_history"; // v2.0.0 以前，順序為新→舊
 const SETTINGS_KEY="zhjp_settings";
+const MAX_SENT=200;
 
-/* ========== 語氣定義 ========== */
+/* ========== 語氣 ========== */
 const TONES={
-  polite:  {name:"有禮貌",tag:"tag-polite",  act:"active-polite"},
-  formal:  {name:"正式",  tag:"tag-formal",  act:"active-formal"},
-  humble:  {name:"謙遜",  tag:"tag-humble",  act:"active-humble"},
-  friendly:{name:"親切",  tag:"tag-friendly",act:"active-friendly"},
-  casual:  {name:"輕鬆",  tag:"tag-casual",  act:"active-casual"},
-  direct:  {name:"直接",  tag:"tag-direct",  act:"active-direct"}
+  polite:{name:"有禮貌",act:"active-polite"}, formal:{name:"正式",act:"active-formal"},
+  humble:{name:"謙遜",act:"active-humble"},   friendly:{name:"親切",act:"active-friendly"},
+  casual:{name:"輕鬆",act:"active-casual"},   direct:{name:"直接",act:"active-direct"}
 };
 
 /* ========== 常用短語（人工校對） ========== */
@@ -385,29 +459,146 @@ const PHRASES=[
     {zh:"再見！",jp:"またね！"}]}
 ];
 
-/* ========== 共用小工具 ========== */
+/* ========== 小工具 ========== */
 function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
   .replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function showError(msg){errorBox.textContent=msg;errorBox.style.display="block";
+  errorBox.scrollIntoView({block:"nearest"});
   setTimeout(()=>errorBox.style.display="none",5000)}
 function showFloat(){resultFloat.classList.add("show")}
 function hideFloat(){resultFloat.classList.remove("show")}
 
 /* ========== 設定存取 ========== */
 function saveSettings(){
-  try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(
-    {tone:selectedTone, rate:speechRate, phrases:showPhrases})); }catch(e){}
+  try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(
+    {tone:selectedTone,rate:speechRate,phrases:showPhrases})); }catch(e){}
 }
 function loadSettings(){
   try{
     const s=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}");
-    if(s.tone && TONES[s.tone]) selectedTone=s.tone;
-    if(typeof s.rate==="number" && s.rate>=0.5 && s.rate<=1.5) speechRate=s.rate;
+    if(s.tone&&TONES[s.tone]) selectedTone=s.tone;
+    if(typeof s.rate==="number"&&s.rate>=0.5&&s.rate<=1.5) speechRate=s.rate;
     if(typeof s.phrases==="boolean") showPhrases=s.phrases;
   }catch(e){}
 }
 
-/* ========== 語氣選擇 ========== */
+/* ========== 句子存取 ========== */
+function saveSentences(){
+  try{ localStorage.setItem(SENT_KEY,JSON.stringify(sentences.slice(-MAX_SENT))); }catch(e){}
+}
+function loadSentences(){
+  try{
+    const cur=localStorage.getItem(SENT_KEY);
+    if(cur){
+      const arr=JSON.parse(cur);
+      if(Array.isArray(arr)) sentences=arr.filter(h=>h&&h.chinese&&h.japanese);
+      return;
+    }
+    // 舊版資料搬移：v2.0.0 以前是「新→舊」，反轉成「舊→新」
+    const old=localStorage.getItem(OLD_HISTORY_KEY);
+    if(old){
+      const arr=JSON.parse(old);
+      if(Array.isArray(arr)){
+        sentences=arr.filter(h=>h&&h.chinese&&h.japanese).reverse();
+        saveSentences();
+      }
+    }
+  }catch(e){ sentences=[]; }
+}
+function addSentence(item){
+  sentences.push(item);
+  if(sentences.length>MAX_SENT) sentences.shift();
+  renderSentences();
+}
+
+/* ========== 清單 ========== */
+function renderSentences(){
+  saveSentences();
+  sentCountEl.textContent=sentences.length;
+  listFoot.style.display=sentences.length?"flex":"none";
+  if(!sentences.length){
+    sentListEl.innerHTML=`<div class="empty-note">還沒有句子。<br>先把想說的話一句一句翻譯好，錄影時就能照著唸。</div>`;
+    return;
+  }
+  sentListEl.innerHTML=sentences.map((s,i)=>`
+    <div class="sent-item">
+      <span class="sent-no">${i+1}</span>
+      <div class="sent-body" data-open="${i}">
+        <div class="sent-zh">${esc(s.chinese)}</div>
+        <div class="sent-jp">${esc(s.japanese)}</div>
+      </div>
+      <button class="icon-btn" data-play="${i}" aria-label="播放日語">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+        </svg>
+      </button>
+      <button class="icon-btn" data-del="${i}" aria-label="刪除這句">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>`).join("");
+
+  sentListEl.querySelectorAll("[data-play]").forEach(b=>{
+    b.addEventListener("click",()=>speak(sentences[+b.dataset.play].japanese));
+  });
+  sentListEl.querySelectorAll("[data-del]").forEach(b=>{
+    b.addEventListener("click",()=>{ sentences.splice(+b.dataset.del,1); renderSentences(); });
+  });
+  sentListEl.querySelectorAll("[data-open]").forEach(el=>{
+    el.addEventListener("click",()=>openPrompter(+el.dataset.open));
+  });
+}
+
+/* ========== 錄影提示機 ========== */
+function openPrompter(index){
+  if(!sentences.length){ showError("還沒有句子，先翻譯幾句再開始提示。"); return; }
+  prIndex=Math.min(Math.max(index||0,0),sentences.length-1);
+  hideFloat(); overlay.classList.remove("show");
+  prompter.classList.add("show");
+  paintPrompter();
+}
+function closePrompter(){
+  prompter.classList.remove("show");
+  speechSynthesis.cancel();
+}
+function paintPrompter(){
+  const s=sentences[prIndex];
+  if(!s){ closePrompter(); return; }
+  document.getElementById("pr-count").textContent=`第 ${prIndex+1} 句 / 共 ${sentences.length} 句`;
+  document.getElementById("pr-zh").textContent=s.chinese;
+  document.getElementById("pr-jp").textContent=s.japanese;
+  document.getElementById("pr-prev").disabled=(prIndex===0);
+  document.getElementById("pr-next").disabled=(prIndex===sentences.length-1);
+}
+document.getElementById("start-prompter").addEventListener("click",()=>openPrompter(0));
+document.getElementById("pr-close").addEventListener("click",closePrompter);
+document.getElementById("pr-prev").addEventListener("click",()=>{
+  if(prIndex>0){ prIndex--; speechSynthesis.cancel(); paintPrompter(); }
+});
+document.getElementById("pr-next").addEventListener("click",()=>{
+  if(prIndex<sentences.length-1){ prIndex++; speechSynthesis.cancel(); paintPrompter(); }
+});
+document.getElementById("pr-play").addEventListener("click",()=>{
+  const s=sentences[prIndex];
+  if(s) speak(s.japanese,true);
+});
+
+/* ========== 清空 ========== */
+document.getElementById("new-set").addEventListener("click",()=>{
+  if(!sentences.length) return;
+  if(confirm("要清空目前的 "+sentences.length+" 句，重新準備一組嗎？")){
+    sentences=[]; renderSentences();
+  }
+});
+document.getElementById("clear-all-btn").addEventListener("click",()=>{
+  if(!sentences.length){ showError("目前沒有句子。"); return; }
+  if(confirm("要清空全部 "+sentences.length+" 句嗎？")){
+    sentences=[]; renderSentences();
+  }
+});
+
+/* ========== 語氣／語速／短語設定 ========== */
 function paintTone(){
   document.querySelectorAll(".tone-btn").forEach(b=>{
     b.className="tone-btn";
@@ -417,11 +608,9 @@ function paintTone(){
 document.getElementById("tone-grid").addEventListener("click",e=>{
   const btn=e.target.closest(".tone-btn");
   if(!btn) return;
-  selectedTone=btn.dataset.tone;
-  paintTone(); saveSettings();
+  selectedTone=btn.dataset.tone; paintTone(); saveSettings();
 });
 
-/* ========== 語速 ========== */
 const rateSlider=document.getElementById("rate-slider");
 const rateLabel=document.getElementById("rate-label");
 const RATE_LABELS={"0.5":"很慢","0.75":"慢速","1":"正常","1.25":"稍快","1.5":"快速"};
@@ -435,15 +624,13 @@ rateSlider.addEventListener("input",()=>{
   saveSettings();
 });
 
-/* ========== 短語開關 ========== */
 const phraseSwitch=document.getElementById("phrase-switch");
 function paintPhrases(){
   phraseSwitch.checked=showPhrases;
   phraseCard.style.display=showPhrases?"block":"none";
 }
 phraseSwitch.addEventListener("change",()=>{
-  showPhrases=phraseSwitch.checked;
-  paintPhrases(); saveSettings();
+  showPhrases=phraseSwitch.checked; paintPhrases(); saveSettings();
 });
 
 function renderPhraseTabs(){
@@ -466,9 +653,7 @@ function renderPhraseList(){
       const r={chinese:it.zh,japanese:it.jp,tone:selectedTone,id:Date.now()};
       inputEl.value=it.zh;
       renderResult(r);
-      history.unshift(r);
-      if(history.length>200) history.pop();
-      renderHistory();
+      addSentence(r);
       speak(it.jp);
     });
   });
@@ -480,9 +665,8 @@ async function translateZhJa(text){
   const res=await fetch(url);
   const data=await res.json();
   if(data.responseStatus!==200) throw new Error(data.responseMessage||"翻譯失敗");
-  return applyTone(data.responseData.translatedText, selectedTone);
+  return applyTone(data.responseData.translatedText,selectedTone);
 }
-
 function applyTone(text,tone){
   if(tone==="direct") return text.trim();
   let t=text.trim();
@@ -522,9 +706,7 @@ function applyTone(text,tone){
   return t;
 }
 
-/* ========== 讀音處理 ==========
-   前端沒有日語字典，無法把漢字轉成讀音。
-   因此只有「全假名」的句子才顯示拼音；含漢字時改提示學生用聽的。 */
+/* ========== 讀音（前端無字典，漢字無法標音） ========== */
 function hasKanji(s){return /[\u4E00-\u9FFF\u3400-\u4DBF]/.test(s)}
 function kata2hira(s){return s.replace(/[\u30A1-\u30F6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60))}
 function hira2romaji(str){
@@ -554,20 +736,30 @@ function hira2romaji(str){
 }
 
 /* ========== 朗讀 ========== */
-function speak(text){
+function speak(text,inPrompter){
   speechSynthesis.cancel();
   const utt=new SpeechSynthesisUtterance(text);
   utt.lang="ja-JP"; utt.rate=speechRate; utt.pitch=1.1;
-  utt.onend=()=>{ if(!overlay.classList.contains("show")){ inputEl.focus(); inputEl.select(); } };
+  const playBtn=document.getElementById("pr-play");
+  if(inPrompter){
+    utt.onstart=()=>playBtn.classList.add("playing");
+    utt.onend=()=>playBtn.classList.remove("playing");
+    utt.onerror=()=>playBtn.classList.remove("playing");
+  }else{
+    utt.onend=()=>{
+      if(!overlay.classList.contains("show")&&!prompter.classList.contains("show")){
+        inputEl.focus(); inputEl.select();
+      }
+    };
+  }
   speechSynthesis.speak(utt);
 }
 
-/* ========== 顯示結果 ========== */
+/* ========== 翻譯結果卡 ========== */
 function renderResult(r){
   const kanji=hasKanji(r.japanese);
   const hira=kata2hira(r.japanese);
-  // 全假名時才顯示讀音；平假名那行與原文相同就不重複顯示（例如原文本來就是平假名）
-  const readHtml = kanji
+  const readHtml=kanji
     ? `<div class="jp-note">這句有日本漢字，電腦沒辦法標讀音。按下面的按鈕聽發音，跟著唸唸看。</div>`
     : `<div class="jp-read">${hira===r.japanese?"":esc(hira)+"<br>"}${esc(hira2romaji(hira))}</div>`;
   showFloat();
@@ -593,50 +785,6 @@ function renderResult(r){
   };
 }
 
-/* ========== 紀錄 ========== */
-function renderHistory(){
-  try{ localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0,200))); }catch(e){}
-  if(!history.length){
-    historyList.innerHTML=`<div class="empty-note">尚無紀錄</div>`;
-    return;
-  }
-  historyList.innerHTML=history.map((h,i)=>{
-    const tc=TONES[h.tone]||TONES.polite;
-    return `<div class="history-item" data-index="${i}">
-      <div style="flex:1;min-width:0">
-        <div class="zh">${esc(h.chinese)}<span class="tone-mini ${tc.tag}">${tc.name}</span></div>
-        <div class="jp">${esc(h.japanese)}</div>
-      </div>
-      <button class="play-mini" data-jp="${esc(h.japanese)}" aria-label="播放">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-        </svg>
-      </button>
-    </div>`;
-  }).join("");
-  historyList.querySelectorAll(".history-item").forEach(el=>{
-    el.addEventListener("click",e=>{
-      if(e.target.closest(".play-mini")) return;
-      const item=history[+el.dataset.index];
-      inputEl.value=item.chinese;
-      closeSettings();
-      renderResult(item);
-    });
-  });
-  historyList.querySelectorAll(".play-mini").forEach(b=>{
-    b.addEventListener("click",e=>{e.stopPropagation();speak(b.dataset.jp);});
-  });
-}
-function loadHistory(){
-  try{
-    const saved=localStorage.getItem(HISTORY_KEY);
-    if(saved){
-      const arr=JSON.parse(saved);
-      if(Array.isArray(arr)) history=arr.filter(h=>h&&h.chinese&&h.japanese);
-    }
-  }catch(e){ history=[]; }
-}
-
 /* ========== 主流程 ========== */
 async function doTranslate(text){
   if(!text.trim()) return;
@@ -649,16 +797,13 @@ async function doTranslate(text){
     const item={chinese:text,japanese,tone:selectedTone,id:Date.now()};
     renderResult(item);
     speak(japanese);
-    history.unshift(item);
-    if(history.length>200) history.pop();
-    renderHistory();
+    addSentence(item);
   }catch(e){
     hideFloat();
     showError("翻譯失敗，請檢查網路後再試一次。");
   }
   translateBtn.disabled=false;
 }
-
 inputEl.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();doTranslate(inputEl.value);}
 });
@@ -678,11 +823,10 @@ micBtn.addEventListener("click",()=>{
   r.onresult=e=>{const t=e.results[0][0].transcript;inputEl.value=t;doTranslate(t);};
   r.onerror=()=>showError("沒有聽清楚，請再說一次。");
   r.onend=()=>{recording=false;micBtn.classList.remove("recording");micLabel.textContent="說話";};
-  r.start();
-  recognitionObj=r;
+  r.start(); recognitionObj=r;
 });
 
-/* ========== 老師設定開關 ========== */
+/* ========== 老師設定 ========== */
 function openSettings(){ overlay.classList.add("show"); hideFloat(); }
 function closeSettings(){ overlay.classList.remove("show"); }
 document.getElementById("open-settings").addEventListener("click",openSettings);
@@ -691,18 +835,18 @@ overlay.addEventListener("click",e=>{ if(e.target===overlay) closeSettings(); })
 
 /* ========== 匯出 TXT ========== */
 document.getElementById("export-btn").addEventListener("click",()=>{
-  if(!history.length){ showError("沒有可匯出的紀錄。"); closeSettings(); return; }
+  if(!sentences.length){ showError("沒有可匯出的句子。"); return; }
   const now=new Date();
   const stamp=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
-  let txt=`中日語音翻譯紀錄\n匯出日期：${stamp}\n共 ${history.length} 筆\n${"=".repeat(30)}\n\n`;
-  [...history].reverse().forEach((h,i)=>{
+  let txt=`中日語音翻譯 句子清單\n匯出日期：${stamp}\n共 ${sentences.length} 句\n${"=".repeat(30)}\n\n`;
+  sentences.forEach((h,i)=>{
     const tc=TONES[h.tone]||TONES.polite;
     txt+=`${i+1}. 【${tc.name}】\n中文：${h.chinese}\n日語：${h.japanese}\n\n`;
   });
   const blob=new Blob([txt],{type:"text/plain;charset=utf-8"});
   const url=URL.createObjectURL(blob);
   const a=document.createElement("a");
-  a.href=url; a.download=`翻譯紀錄_${stamp}.txt`; a.click();
+  a.href=url; a.download=`句子清單_${stamp}.txt`; a.click();
   URL.revokeObjectURL(url);
 });
 
@@ -723,44 +867,37 @@ fileInput.addEventListener("change",e=>{
   reader.readAsText(file,"UTF-8");
   fileInput.value="";
 });
-
 async function batchTranslate(content){
   const lines=content.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>0);
   if(!lines.length){ showError("檔案沒有可翻譯的內容。"); return; }
   if(lines.length>50){ showError("一次最多 50 行，請分批上傳。"); return; }
   uploadBtn.disabled=true;
   batchProgress.style.display="block";
-  let done=0, failed=0;
+  let done=0,failed=0;
   for(const line of lines){
     batchText.textContent=`翻譯中… (${done+1}/${lines.length})`;
     try{
       const japanese=await translateZhJa(line);
-      history.unshift({chinese:line,japanese,tone:selectedTone,id:Date.now()+done});
-      if(history.length>200) history.pop();
-      renderHistory();
+      addSentence({chinese:line,japanese,tone:selectedTone,id:Date.now()+done});
     }catch(e){ failed++; }
     done++;
     batchBar.style.width=(done/lines.length*100)+"%";
     await new Promise(r=>setTimeout(r,1200));
   }
-  batchText.textContent=`完成！成功 ${done-failed} 行${failed?`，失敗 ${failed} 行`:""}`;
+  batchText.textContent=`完成！成功 ${done-failed} 句${failed?`，失敗 ${failed} 句`:""}`;
   setTimeout(()=>{batchProgress.style.display="none";batchBar.style.width="0%";},3000);
   uploadBtn.disabled=false;
 }
 
-document.getElementById("clear-history-btn").addEventListener("click",()=>{
-  history=[]; renderHistory();
-});
-
 /* ========== 啟動 ========== */
 loadSettings();
-loadHistory();
+loadSentences();
 paintTone();
 paintRate();
 paintPhrases();
 renderPhraseTabs();
 renderPhraseList();
-renderHistory();
+renderSentences();
 </script>
 </body>
 </html>
