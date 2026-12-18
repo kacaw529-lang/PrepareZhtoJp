@@ -6,9 +6,10 @@
 <title>中日語音翻譯</title>
 <!-- ============================================
   中日英語音翻譯 APP
-  版本 v2.2.0 ／ 2026-12-18
-  新增：英文對照（中→日、中→英各一次翻譯）
-       提示機採「一頁三語」：中文給自己、日英給對方
+  版本 v2.3.0 ／ 2026-12-18
+  英文對照（中→日、中→英各一次翻譯）
+  提示機採「一頁三語」：中文給自己、日英給對方
+  本版：日英字級隨句子長度自動放大、給對方看區塊撐滿、平板寬度改雙欄
   詳細改動請見「部署指南.md」與「開發備忘.md」
 ============================================= -->
 <style>
@@ -48,8 +49,19 @@ header h1{font-size:20px;font-weight:600}
 .gear-btn{width:46px;height:46px;border-radius:50%;padding:0;justify-content:center;
   border:0.5px solid var(--border2);background:var(--surface);color:var(--text2)}
 
+/* 窄螢幕：單欄，順序為 輸入 → 我的句子 → 常用短語
+   寬螢幕（≥900px）：左欄輸入＋短語，右欄我的句子 */
 main{flex:1;width:100%;max-width:720px;margin:0 auto;padding:18px 16px 40px;
   display:flex;flex-direction:column;gap:16px}
+.col-left,.col-right{display:contents}
+.card-input{order:1}
+.card-sent{order:2}
+#phrase-card{order:3}
+@media(min-width:900px){
+  main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    align-items:start;max-width:1120px;padding:20px 24px 40px;gap:18px}
+  .col-left,.col-right{display:flex;flex-direction:column;gap:16px;min-width:0}
+}
 .card{background:var(--surface);border:0.5px solid var(--border);
   border-radius:var(--radius-lg);padding:18px}
 
@@ -139,21 +151,23 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .prompter.show{display:flex}
 .pr-top{display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
 .pr-count{font-size:15px;color:var(--text2)}
-.pr-mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;
-  max-width:900px;width:100%;margin:0 auto;padding:10px 0;overflow-y:auto}
+.pr-mid{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0;
+  max-width:1000px;width:100%;margin:0 auto;padding:10px 0}
 .pr-label{font-size:13px;color:var(--text3);margin-bottom:6px}
-/* 中文：給自己看，淡化 */
-.pr-self{background:var(--surface2);border-radius:var(--radius);padding:12px 16px;flex-shrink:0}
-.pr-zh{font-size:clamp(20px,3.4vw,28px);font-weight:500;color:var(--text2);
+/* 中文：給自己看，淡化，固定在上方 */
+.pr-self{background:var(--surface2);border-radius:var(--radius);
+  padding:12px 16px;flex-shrink:0}
+.pr-zh{font-size:26px;font-weight:500;color:var(--text2);
   line-height:1.4;word-break:break-word}
-/* 日英：給對方看，框起來 */
-.pr-other{border:2px solid var(--teal-border);border-radius:var(--radius);
-  padding:16px 18px;background:var(--surface)}
-.pr-other .pr-label{color:var(--teal-text)}
-.pr-jp{font-size:clamp(26px,5.2vw,42px);font-weight:600;line-height:1.4;
-  margin-bottom:12px;word-break:break-word}
-.pr-en{font-size:clamp(18px,3.2vw,26px);color:var(--text2);line-height:1.45;
-  word-break:break-word}
+/* 日英：給對方看，撐滿中段並垂直置中 */
+.pr-other{flex:1;min-height:0;overflow-y:auto;
+  border:2px solid var(--teal-border);border-radius:var(--radius);
+  padding:18px 20px;background:var(--surface);
+  display:flex;flex-direction:column;justify-content:center}
+.pr-other .pr-label{color:var(--teal-text);flex-shrink:0}
+.pr-jp{font-size:42px;font-weight:600;line-height:1.3;
+  margin-bottom:14px;word-break:break-word}
+.pr-en{font-size:22px;color:var(--text2);line-height:1.4;word-break:break-word}
 .pr-en:empty{display:none}
 .pr-bottom{flex-shrink:0;max-width:900px;width:100%;margin:0 auto}
 #pr-play{width:100%;height:70px;font-size:21px;font-weight:600;
@@ -241,7 +255,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 </header>
 
 <main>
-  <div class="card">
+ <div class="col-left">
+  <div class="card card-input">
     <textarea id="input-text" placeholder="在這裡輸入中文，或按下面的「說話」"></textarea>
     <div class="main-btns">
       <button id="mic-btn" class="big-btn">
@@ -258,7 +273,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <div id="error-box" class="error-box"></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="phrase-card">
+    <div class="sec-title">常用短語</div>
+    <div class="phrase-tabs" id="phrase-tabs"></div>
+    <div class="phrase-list" id="phrase-list"></div>
+  </div>
+ </div>
+
+ <div class="col-right">
+  <div class="card card-sent">
     <div class="list-head">
       <span class="list-title">我的句子 <span class="list-count" id="sent-count">0</span></span>
       <button id="start-prompter">
@@ -272,12 +295,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <button id="new-set">清空，重新準備一組</button>
     </div>
   </div>
-
-  <div class="card" id="phrase-card">
-    <div class="sec-title">常用短語</div>
-    <div class="phrase-tabs" id="phrase-tabs"></div>
-    <div class="phrase-list" id="phrase-list"></div>
-  </div>
+ </div>
 </main>
 
 <!-- 翻譯結果 -->
@@ -401,7 +419,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     </div>
 
     <div class="set-block" style="padding-bottom:0">
-      <div style="font-size:12px;color:var(--text3);text-align:center">版本 v2.2.0 ／ 2026-12-18</div>
+      <div style="font-size:12px;color:var(--text3);text-align:center">版本 v2.3.0 ／ 2026-12-18</div>
     </div>
   </div>
 </div>
@@ -499,8 +517,13 @@ function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"
 function showError(msg){errorBox.textContent=msg;errorBox.style.display="block";
   errorBox.scrollIntoView({block:"nearest"});
   setTimeout(()=>errorBox.style.display="none",5000)}
-function showFloat(){resultFloat.classList.add("show")}
-function hideFloat(){resultFloat.classList.remove("show")}
+let hideTimer=null;
+function showFloat(){ clearTimeout(hideTimer); resultFloat.classList.add("show"); }
+function hideFloat(){ clearTimeout(hideTimer); resultFloat.classList.remove("show"); }
+function autoHideResult(){
+  clearTimeout(hideTimer);
+  hideTimer=setTimeout(()=>resultFloat.classList.remove("show"),2500);
+}
 
 /* ========== 設定 ========== */
 function saveSettings(){
@@ -601,13 +624,39 @@ function closePrompter(){
   prompter.classList.remove("show");
   speechSynthesis.cancel();
 }
+/* 字級隨句子長度自動放大：短句放很大，長句自動縮小以免溢出。
+   同時用 vw 設上限，避免窄螢幕被撐破。 */
+function jpFontSize(len){
+  if(len<=8) return 76;
+  if(len<=14) return 64;
+  if(len<=26) return 52;
+  if(len<=36) return 44;
+  return 36;
+}
+function zhFontSize(len){
+  if(len<=12) return 30;
+  if(len<=24) return 26;
+  return 22;
+}
 function paintPrompter(){
   const s=sentences[prIndex];
   if(!s){ closePrompter(); return; }
   document.getElementById("pr-count").textContent=`第 ${prIndex+1} 句 / 共 ${sentences.length} 句`;
-  document.getElementById("pr-zh").textContent=s.chinese;
-  document.getElementById("pr-jp").textContent=s.japanese;
-  document.getElementById("pr-en").textContent=s.english||"";
+
+  const zhEl=document.getElementById("pr-zh");
+  const jpEl=document.getElementById("pr-jp");
+  const enEl=document.getElementById("pr-en");
+  zhEl.textContent=s.chinese;
+  jpEl.textContent=s.japanese;
+  enEl.textContent=s.english||"";
+
+  const jpPx=jpFontSize(s.japanese.length);
+  const enPx=Math.max(18,Math.min(32,Math.round(jpPx*0.45)));
+  const zhPx=zhFontSize(s.chinese.length);
+  jpEl.style.fontSize=`min(${jpPx}px, 11vw)`;
+  enEl.style.fontSize=`min(${enPx}px, 6vw)`;
+  zhEl.style.fontSize=`min(${zhPx}px, 5.5vw)`;
+
   document.getElementById("pr-prev").disabled=(prIndex===0);
   document.getElementById("pr-next").disabled=(prIndex===sentences.length-1);
 }
@@ -788,6 +837,8 @@ function speak(text,inPrompter){
     utt.onend=()=>{
       if(!overlay.classList.contains("show")&&!prompter.classList.contains("show")){
         inputEl.focus(); inputEl.select();
+        // 唸完 2.5 秒自動收起結果卡，才不會擋住輸入框與「翻譯」鍵
+        autoHideResult();
       }
     };
   }
@@ -870,6 +921,8 @@ async function doTranslate(text){
     }
   }
 }
+// 一開始打字就收起結果卡，避免擋住輸入框
+inputEl.addEventListener("input",()=>{ if(resultFloat.classList.contains("show")) hideFloat(); });
 inputEl.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();doTranslate(inputEl.value);}
 });
