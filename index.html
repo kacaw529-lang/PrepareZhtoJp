@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>中日語音翻譯</title>
 <!-- ============================================
-  中日語音翻譯 APP
-  版本 v2.1.0 ／ 2026-12-18
-  新增：我的句子清單（回到主畫面）＋ 錄影提示機
+  中日英語音翻譯 APP
+  版本 v2.2.0 ／ 2026-12-18
+  新增：英文對照（中→日、中→英各一次翻譯）
+       提示機採「一頁三語」：中文給自己、日英給對方
   詳細改動請見「部署指南.md」與「開發備忘.md」
 ============================================= -->
 <style>
@@ -41,7 +42,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans
   background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;
   -webkit-text-size-adjust:100%}
 
-/* ===== 頁首 ===== */
 header{background:var(--surface);border-bottom:0.5px solid var(--border);
   padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
 header h1{font-size:20px;font-weight:600}
@@ -84,12 +84,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #start-prompter{height:48px;font-size:16px;font-weight:600;
   background:var(--teal-bg);color:var(--teal-text);border-color:var(--teal-border);padding:0 18px}
 .sent-list{display:flex;flex-direction:column;gap:8px}
-.sent-item{display:flex;align-items:center;gap:10px;padding:12px 12px;
+.sent-item{display:flex;align-items:center;gap:10px;padding:12px;
   border-radius:var(--radius);border:0.5px solid var(--border);background:var(--surface2)}
 .sent-no{font-size:13px;color:var(--text3);min-width:20px;text-align:center;flex-shrink:0}
 .sent-body{flex:1;min-width:0;cursor:pointer}
 .sent-zh{font-size:16px;line-height:1.4}
 .sent-jp{font-size:13px;color:var(--text2);margin-top:3px;line-height:1.4}
+.sent-en{font-size:12px;color:var(--text3);margin-top:2px;line-height:1.4}
 .icon-btn{width:44px;height:44px;padding:0;border-radius:50%;flex-shrink:0;
   border:none;background:none;color:var(--text3)}
 .icon-btn:hover{background:var(--border);color:var(--text)}
@@ -98,7 +99,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #new-set{font-size:14px;color:var(--text2);border:none;background:none}
 #new-set:hover{background:var(--surface2)}
 
-/* ===== 翻譯結果浮動卡片 ===== */
+/* ===== 翻譯結果 ===== */
 .result-float{position:fixed;top:10px;left:50%;
   transform:translateX(-50%) translateY(-130%);
   width:calc(100% - 20px);max-width:680px;z-index:900;
@@ -116,8 +117,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .icon-x:hover{background:var(--surface2);color:var(--text)}
 .zh-line{font-size:17px;color:var(--text2);margin-bottom:12px;
   padding-bottom:12px;border-bottom:0.5px solid var(--border)}
-.jp-main{font-size:34px;font-weight:600;line-height:1.45;margin-bottom:8px;word-break:break-word}
-.jp-read{font-size:17px;color:var(--text2);margin-bottom:16px;line-height:1.5}
+.jp-main{font-size:32px;font-weight:600;line-height:1.45;margin-bottom:6px;word-break:break-word}
+.en-main{font-size:19px;color:var(--text2);line-height:1.5;margin-bottom:12px}
+.en-wait{font-size:14px;color:var(--text3);margin-bottom:12px}
+.jp-read{font-size:16px;color:var(--text2);margin-bottom:16px;line-height:1.5}
 .jp-note{font-size:14px;color:var(--text2);background:var(--surface2);
   border-radius:var(--radius);padding:10px 14px;margin-bottom:16px;line-height:1.5}
 .result-btns{display:flex;gap:10px;flex-wrap:wrap}
@@ -130,26 +133,35 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .spin-circle{width:30px;height:30px;border:3px solid var(--border2);
   border-top-color:var(--teal-border);border-radius:50%;animation:spin .8s linear infinite}
 
-/* ===== 錄影提示機（全螢幕） ===== */
+/* ===== 錄影提示機：一頁三語 ===== */
 .prompter{position:fixed;inset:0;z-index:1100;background:var(--bg);
-  display:none;flex-direction:column;padding:18px 20px 24px}
+  display:none;flex-direction:column;padding:14px 18px 20px}
 .prompter.show{display:flex}
 .pr-top{display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
 .pr-count{font-size:15px;color:var(--text2)}
-.pr-mid{flex:1;display:flex;flex-direction:column;justify-content:center;
-  max-width:860px;width:100%;margin:0 auto;padding:16px 0;overflow-y:auto}
-.pr-label{font-size:14px;color:var(--text3);margin-bottom:12px}
-.pr-zh{font-size:clamp(28px,6.5vw,46px);font-weight:600;line-height:1.45;
-  margin-bottom:22px;word-break:break-word}
-.pr-jp{font-size:17px;color:var(--text2);line-height:1.5;
-  padding-top:16px;border-top:0.5px solid var(--border)}
-.pr-bottom{flex-shrink:0;max-width:860px;width:100%;margin:0 auto}
-#pr-play{width:100%;height:74px;font-size:22px;font-weight:600;
+.pr-mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;
+  max-width:900px;width:100%;margin:0 auto;padding:10px 0;overflow-y:auto}
+.pr-label{font-size:13px;color:var(--text3);margin-bottom:6px}
+/* 中文：給自己看，淡化 */
+.pr-self{background:var(--surface2);border-radius:var(--radius);padding:12px 16px;flex-shrink:0}
+.pr-zh{font-size:clamp(20px,3.4vw,28px);font-weight:500;color:var(--text2);
+  line-height:1.4;word-break:break-word}
+/* 日英：給對方看，框起來 */
+.pr-other{border:2px solid var(--teal-border);border-radius:var(--radius);
+  padding:16px 18px;background:var(--surface)}
+.pr-other .pr-label{color:var(--teal-text)}
+.pr-jp{font-size:clamp(26px,5.2vw,42px);font-weight:600;line-height:1.4;
+  margin-bottom:12px;word-break:break-word}
+.pr-en{font-size:clamp(18px,3.2vw,26px);color:var(--text2);line-height:1.45;
+  word-break:break-word}
+.pr-en:empty{display:none}
+.pr-bottom{flex-shrink:0;max-width:900px;width:100%;margin:0 auto}
+#pr-play{width:100%;height:70px;font-size:21px;font-weight:600;
   background:var(--teal-bg);color:var(--teal-text);border-color:var(--teal-border);
   margin-bottom:10px}
 #pr-play.playing{background:var(--teal-border);color:#fff}
 .pr-nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pr-nav button{height:56px;font-size:17px}
+.pr-nav button{height:54px;font-size:17px}
 #pr-next{font-weight:600}
 
 /* ===== 常用短語 ===== */
@@ -211,7 +223,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 @media(max-width:420px){
   .main-btns{grid-template-columns:1fr}
-  .jp-main{font-size:30px}
+  .jp-main{font-size:28px}
   .tone-grid{grid-template-columns:repeat(2,1fr)}
 }
 </style>
@@ -219,7 +231,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <body>
 
 <header>
-  <h1>中日語音翻譯</h1>
+  <h1>中日英翻譯</h1>
   <button class="gear-btn" id="open-settings" aria-label="老師設定" title="老師設定">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <circle cx="12" cy="12" r="3"/>
@@ -229,7 +241,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
 </header>
 
 <main>
-  <!-- 輸入 -->
   <div class="card">
     <textarea id="input-text" placeholder="在這裡輸入中文，或按下面的「說話」"></textarea>
     <div class="main-btns">
@@ -247,7 +258,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <div id="error-box" class="error-box"></div>
   </div>
 
-  <!-- 我的句子 -->
   <div class="card">
     <div class="list-head">
       <span class="list-title">我的句子 <span class="list-count" id="sent-count">0</span></span>
@@ -263,7 +273,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
     </div>
   </div>
 
-  <!-- 常用短語 -->
   <div class="card" id="phrase-card">
     <div class="sec-title">常用短語</div>
     <div class="phrase-tabs" id="phrase-tabs"></div>
@@ -274,7 +283,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <!-- 翻譯結果 -->
 <div class="result-float" id="result-float" role="dialog" aria-label="翻譯結果">
   <div class="float-top">
-    <span class="lbl">日語說法</span>
+    <span class="lbl">翻譯結果</span>
     <button class="icon-x" id="close-result" aria-label="關閉">×</button>
   </div>
   <div id="result-content"></div>
@@ -287,9 +296,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <button class="icon-x" id="pr-close" aria-label="結束提示">×</button>
   </div>
   <div class="pr-mid">
-    <div class="pr-label">先唸這句中文</div>
-    <div class="pr-zh" id="pr-zh"></div>
-    <div class="pr-jp" id="pr-jp"></div>
+    <div class="pr-self">
+      <div class="pr-label">我唸這句</div>
+      <div class="pr-zh" id="pr-zh"></div>
+    </div>
+    <div class="pr-other">
+      <div class="pr-label">給對方看</div>
+      <div class="pr-jp" id="pr-jp"></div>
+      <div class="pr-en" id="pr-en"></div>
+    </div>
   </div>
   <div class="pr-bottom">
     <button id="pr-play">
@@ -323,8 +338,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <p class="panel-sub">這裡的設定會記在這台裝置，學生畫面看不到。</p>
 
     <div class="set-block">
-      <div class="set-label">語氣</div>
-      <div class="set-desc">決定翻譯出來的日語禮貌程度。三年級交流建議用「有禮貌」或「親切」。</div>
+      <div class="set-label">日語語氣</div>
+      <div class="set-desc">決定日語的禮貌程度。三年級交流建議用「有禮貌」或「親切」。英文不受這裡影響。</div>
       <div class="tone-grid" id="tone-grid">
         <button class="tone-btn active-polite" data-tone="polite"><span class="em">🙏</span><span class="nm">有禮貌</span></button>
         <button class="tone-btn" data-tone="friendly"><span class="em">😊</span><span class="nm">親切</span></button>
@@ -350,7 +365,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       <div class="switch-row">
         <div>
           <div class="set-label">顯示常用短語</div>
-          <div class="set-desc" style="margin-bottom:0">開啟後，學生畫面下方會出現 42 句人工校對過的日語短語，點一下就加進句子清單並唸出來。</div>
+          <div class="set-desc" style="margin-bottom:0">開啟後，學生畫面下方會出現 42 句人工校對過的中日英短語，點一下就加進句子清單並唸出來。</div>
         </div>
         <label class="switch">
           <input type="checkbox" id="phrase-switch">
@@ -361,7 +376,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
     <div class="set-block">
       <div class="set-label">句子管理</div>
-      <div class="set-desc">句子清單會自動保存在這台裝置，最多 200 句。</div>
+      <div class="set-desc">句子清單會自動保存在這台裝置，最多 200 句。<br>
+        提醒：每句話會翻譯兩次（中→日、中→英），每日免費額度消耗是原本的兩倍。</div>
       <div class="row-btns">
         <button id="upload-btn">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -385,7 +401,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     </div>
 
     <div class="set-block" style="padding-bottom:0">
-      <div style="font-size:12px;color:var(--text3);text-align:center">版本 v2.1.0 ／ 2026-12-18</div>
+      <div style="font-size:12px;color:var(--text3);text-align:center">版本 v2.2.0 ／ 2026-12-18</div>
     </div>
   </div>
 </div>
@@ -407,60 +423,78 @@ const overlay=document.getElementById("settings-overlay");
 const prompter=document.getElementById("prompter");
 
 /* ========== 狀態 ==========
-   sentences 依「準備順序」排列（舊 → 新），提示機直接照這個順序播。 */
+   sentences 依準備順序排列（舊 → 新）
+   每筆：{chinese, japanese, english, tone, id}；english 可能為空字串（舊資料） */
 let recording=false, recognitionObj=null;
 let sentences=[];
 let selectedTone="polite", speechRate=0.75, showPhrases=false, selectedPhraseTab=0;
-let prIndex=0;
+let prIndex=0, currentResultId=null;
 
-const SENT_KEY="zhjp_sentences";      // v2.1.0 起使用，順序為舊→新
-const OLD_HISTORY_KEY="zhjp_history"; // v2.0.0 以前，順序為新→舊
+const SENT_KEY="zhjp_sentences";
+const OLD_HISTORY_KEY="zhjp_history";
 const SETTINGS_KEY="zhjp_settings";
 const MAX_SENT=200;
 
-/* ========== 語氣 ========== */
 const TONES={
   polite:{name:"有禮貌",act:"active-polite"}, formal:{name:"正式",act:"active-formal"},
   humble:{name:"謙遜",act:"active-humble"},   friendly:{name:"親切",act:"active-friendly"},
   casual:{name:"輕鬆",act:"active-casual"},   direct:{name:"直接",act:"active-direct"}
 };
 
-/* ========== 常用短語（人工校對） ========== */
+/* ========== 常用短語（中日英皆人工校對） ========== */
 const PHRASES=[
   { cat:"💭 附和", items:[
-    {zh:"嗯嗯。",jp:"うんうん。"},{zh:"對啊！",jp:"そうそう！"},
-    {zh:"真的耶！",jp:"ほんとだね！"},{zh:"原來是這樣啊。",jp:"そうなんだ。"},
-    {zh:"說得對！",jp:"その通りだね！"},{zh:"我也這樣覺得。",jp:"私もそう思う。"},
-    {zh:"有道理。",jp:"なるほどね。"}]},
+    {zh:"嗯嗯。",jp:"うんうん。",en:"Mm-hm."},
+    {zh:"對啊！",jp:"そうそう！",en:"Yeah, exactly!"},
+    {zh:"真的耶！",jp:"ほんとだね！",en:"Oh, you're right!"},
+    {zh:"原來是這樣啊。",jp:"そうなんだ。",en:"Oh, I see."},
+    {zh:"說得對！",jp:"その通りだね！",en:"That's true!"},
+    {zh:"我也這樣覺得。",jp:"私もそう思う。",en:"I think so too."},
+    {zh:"有道理。",jp:"なるほどね。",en:"That makes sense."}]},
   { cat:"🌟 驚嘆", items:[
-    {zh:"哇！",jp:"わあ！"},{zh:"是真的嗎？",jp:"えー、本当に？"},
-    {zh:"太厲害了！",jp:"すごい！"},{zh:"沒想到！",jp:"まさか！"},
-    {zh:"真的假的！",jp:"うそ！"},{zh:"好棒喔！",jp:"いいね！"},
-    {zh:"真有趣！",jp:"おもしろい！"}]},
+    {zh:"哇！",jp:"わあ！",en:"Wow!"},
+    {zh:"是真的嗎？",jp:"えー、本当に？",en:"Really?"},
+    {zh:"太厲害了！",jp:"すごい！",en:"That's amazing!"},
+    {zh:"沒想到！",jp:"まさか！",en:"No way!"},
+    {zh:"真的假的！",jp:"うそ！",en:"Seriously?"},
+    {zh:"好棒喔！",jp:"いいね！",en:"That's great!"},
+    {zh:"真有趣！",jp:"おもしろい！",en:"That's so interesting!"}]},
   { cat:"🌸 安慰", items:[
-    {zh:"辛苦你了。",jp:"大変だったね。"},{zh:"我在聽，說吧。",jp:"話聞くよ。"},
-    {zh:"別想太多喔。",jp:"あまり考えすぎないで。"},{zh:"真的很可惜。",jp:"それは残念だったね。"},
-    {zh:"我懂你的感受。",jp:"その気持ち、わかるよ。"},{zh:"沒關係的！",jp:"大丈夫だよ！"},
-    {zh:"加油！",jp:"頑張って！"}]},
+    {zh:"辛苦你了。",jp:"大変だったね。",en:"That must have been tough."},
+    {zh:"我在聽，說吧。",jp:"話聞くよ。",en:"I'm listening. Go ahead."},
+    {zh:"別想太多喔。",jp:"あまり考えすぎないで。",en:"Try not to worry too much."},
+    {zh:"真的很可惜。",jp:"それは残念だったね。",en:"That's really too bad."},
+    {zh:"我懂你的感受。",jp:"その気持ち、わかるよ。",en:"I know how you feel."},
+    {zh:"沒關係的！",jp:"大丈夫だよ！",en:"It's okay!"},
+    {zh:"加油！",jp:"頑張って！",en:"You can do it!"}]},
   { cat:"📋 正式", items:[
-    {zh:"收到。",jp:"了解しました。"},{zh:"沒問題。",jp:"大丈夫です。"},
-    {zh:"我知道了。",jp:"承知しました。"},{zh:"謝謝您的提醒。",jp:"ご指摘ありがとうございます。"},
-    {zh:"我這邊會再確認。",jp:"こちらで確認いたします。"},{zh:"請多指教。",jp:"よろしくお願いします。"},
-    {zh:"辛苦了。",jp:"お疲れ様でした。"}]},
+    {zh:"收到。",jp:"了解しました。",en:"Got it."},
+    {zh:"沒問題。",jp:"大丈夫です。",en:"No problem."},
+    {zh:"我知道了。",jp:"承知しました。",en:"Understood."},
+    {zh:"謝謝您的提醒。",jp:"ご指摘ありがとうございます。",en:"Thank you for letting me know."},
+    {zh:"我這邊會再確認。",jp:"こちらで確認いたします。",en:"I'll check on this."},
+    {zh:"請多指教。",jp:"よろしくお願いします。",en:"I look forward to it."},
+    {zh:"辛苦了。",jp:"お疲れ様でした。",en:"Thank you for your hard work."}]},
   { cat:"🔍 提問", items:[
-    {zh:"那你呢？",jp:"あなたはどう？"},{zh:"為什麼呢？",jp:"なんで？"},
-    {zh:"真的嗎？",jp:"本当に？"},{zh:"後來呢？",jp:"それで、どうなったの？"},
-    {zh:"可以說詳細一點嗎？",jp:"もう少し詳しく教えて。"},{zh:"你喜歡嗎？",jp:"気に入った？"},
-    {zh:"你覺得怎麼樣？",jp:"どう思う？"}]},
+    {zh:"那你呢？",jp:"あなたはどう？",en:"How about you?"},
+    {zh:"為什麼呢？",jp:"なんで？",en:"Why?"},
+    {zh:"真的嗎？",jp:"本当に？",en:"Really?"},
+    {zh:"後來呢？",jp:"それで、どうなったの？",en:"What happened next?"},
+    {zh:"可以說詳細一點嗎？",jp:"もう少し詳しく教えて。",en:"Can you tell me more?"},
+    {zh:"你喜歡嗎？",jp:"気に入った？",en:"Did you like it?"},
+    {zh:"你覺得怎麼樣？",jp:"どう思う？",en:"What do you think?"}]},
   { cat:"🌈 問候", items:[
-    {zh:"你好！",jp:"こんにちは！"},{zh:"早安！",jp:"おはよう！"},
-    {zh:"初次見面！",jp:"はじめまして！"},{zh:"好久不見！",jp:"久しぶり！"},
-    {zh:"謝謝！",jp:"ありがとう！"},{zh:"不客氣。",jp:"どういたしまして。"},
-    {zh:"再見！",jp:"またね！"}]}
+    {zh:"你好！",jp:"こんにちは！",en:"Hello!"},
+    {zh:"早安！",jp:"おはよう！",en:"Good morning!"},
+    {zh:"初次見面！",jp:"はじめまして！",en:"Nice to meet you!"},
+    {zh:"好久不見！",jp:"久しぶり！",en:"Long time no see!"},
+    {zh:"謝謝！",jp:"ありがとう！",en:"Thank you!"},
+    {zh:"不客氣。",jp:"どういたしまして。",en:"You're welcome."},
+    {zh:"再見！",jp:"またね！",en:"See you!"}]}
 ];
 
 /* ========== 小工具 ========== */
-function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
   .replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
 function showError(msg){errorBox.textContent=msg;errorBox.style.display="block";
   errorBox.scrollIntoView({block:"nearest"});
@@ -468,7 +502,7 @@ function showError(msg){errorBox.textContent=msg;errorBox.style.display="block";
 function showFloat(){resultFloat.classList.add("show")}
 function hideFloat(){resultFloat.classList.remove("show")}
 
-/* ========== 設定存取 ========== */
+/* ========== 設定 ========== */
 function saveSettings(){
   try{ localStorage.setItem(SETTINGS_KEY,JSON.stringify(
     {tone:selectedTone,rate:speechRate,phrases:showPhrases})); }catch(e){}
@@ -483,6 +517,10 @@ function loadSettings(){
 }
 
 /* ========== 句子存取 ========== */
+function normalize(h){
+  return {chinese:h.chinese, japanese:h.japanese, english:h.english||"",
+          tone:h.tone||"polite", id:h.id||Date.now()};
+}
 function saveSentences(){
   try{ localStorage.setItem(SENT_KEY,JSON.stringify(sentences.slice(-MAX_SENT))); }catch(e){}
 }
@@ -491,15 +529,15 @@ function loadSentences(){
     const cur=localStorage.getItem(SENT_KEY);
     if(cur){
       const arr=JSON.parse(cur);
-      if(Array.isArray(arr)) sentences=arr.filter(h=>h&&h.chinese&&h.japanese);
+      if(Array.isArray(arr)) sentences=arr.filter(h=>h&&h.chinese&&h.japanese).map(normalize);
       return;
     }
-    // 舊版資料搬移：v2.0.0 以前是「新→舊」，反轉成「舊→新」
+    // v2.0.0 以前的舊資料：順序為新→舊，反轉成舊→新；當時沒有英文欄
     const old=localStorage.getItem(OLD_HISTORY_KEY);
     if(old){
       const arr=JSON.parse(old);
       if(Array.isArray(arr)){
-        sentences=arr.filter(h=>h&&h.chinese&&h.japanese).reverse();
+        sentences=arr.filter(h=>h&&h.chinese&&h.japanese).map(normalize).reverse();
         saveSentences();
       }
     }
@@ -511,7 +549,7 @@ function addSentence(item){
   renderSentences();
 }
 
-/* ========== 清單 ========== */
+/* ========== 句子清單 ========== */
 function renderSentences(){
   saveSentences();
   sentCountEl.textContent=sentences.length;
@@ -526,6 +564,7 @@ function renderSentences(){
       <div class="sent-body" data-open="${i}">
         <div class="sent-zh">${esc(s.chinese)}</div>
         <div class="sent-jp">${esc(s.japanese)}</div>
+        ${s.english?`<div class="sent-en">${esc(s.english)}</div>`:""}
       </div>
       <button class="icon-btn" data-play="${i}" aria-label="播放日語">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -568,6 +607,7 @@ function paintPrompter(){
   document.getElementById("pr-count").textContent=`第 ${prIndex+1} 句 / 共 ${sentences.length} 句`;
   document.getElementById("pr-zh").textContent=s.chinese;
   document.getElementById("pr-jp").textContent=s.japanese;
+  document.getElementById("pr-en").textContent=s.english||"";
   document.getElementById("pr-prev").disabled=(prIndex===0);
   document.getElementById("pr-next").disabled=(prIndex===sentences.length-1);
 }
@@ -598,7 +638,7 @@ document.getElementById("clear-all-btn").addEventListener("click",()=>{
   }
 });
 
-/* ========== 語氣／語速／短語設定 ========== */
+/* ========== 語氣／語速／短語 ========== */
 function paintTone(){
   document.querySelectorAll(".tone-btn").forEach(b=>{
     b.className="tone-btn";
@@ -632,7 +672,6 @@ function paintPhrases(){
 phraseSwitch.addEventListener("change",()=>{
   showPhrases=phraseSwitch.checked; paintPhrases(); saveSettings();
 });
-
 function renderPhraseTabs(){
   const el=document.getElementById("phrase-tabs");
   el.innerHTML=PHRASES.map((p,i)=>
@@ -650,7 +689,7 @@ function renderPhraseList(){
   el.querySelectorAll(".phrase-chip").forEach(b=>{
     b.addEventListener("click",()=>{
       const it=PHRASES[selectedPhraseTab].items[+b.dataset.idx];
-      const r={chinese:it.zh,japanese:it.jp,tone:selectedTone,id:Date.now()};
+      const r={chinese:it.zh,japanese:it.jp,english:it.en,tone:selectedTone,id:Date.now()};
       inputEl.value=it.zh;
       renderResult(r);
       addSentence(r);
@@ -660,12 +699,12 @@ function renderPhraseList(){
 }
 
 /* ========== 翻譯 ========== */
-async function translateZhJa(text){
-  const url=`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=zh|ja`;
+async function translateOne(text,langpair){
+  const url=`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${langpair}`;
   const res=await fetch(url);
   const data=await res.json();
   if(data.responseStatus!==200) throw new Error(data.responseMessage||"翻譯失敗");
-  return applyTone(data.responseData.translatedText,selectedTone);
+  return data.responseData.translatedText;
 }
 function applyTone(text,tone){
   if(tone==="direct") return text.trim();
@@ -735,7 +774,7 @@ function hira2romaji(str){
   return r.replace(/\s+/g," ").replace(/\s+([!?,.])/g,"$1").trim();
 }
 
-/* ========== 朗讀 ========== */
+/* ========== 朗讀（只唸日語） ========== */
 function speak(text,inPrompter){
   speechSynthesis.cancel();
   const utt=new SpeechSynthesisUtterance(text);
@@ -756,16 +795,22 @@ function speak(text,inPrompter){
 }
 
 /* ========== 翻譯結果卡 ========== */
-function renderResult(r){
+function renderResult(r,waitingEnglish){
+  currentResultId=r.id;
   const kanji=hasKanji(r.japanese);
   const hira=kata2hira(r.japanese);
   const readHtml=kanji
     ? `<div class="jp-note">這句有日本漢字，電腦沒辦法標讀音。按下面的按鈕聽發音，跟著唸唸看。</div>`
     : `<div class="jp-read">${hira===r.japanese?"":esc(hira)+"<br>"}${esc(hira2romaji(hira))}</div>`;
+  const enHtml = r.english
+    ? `<div class="en-main" id="res-en">${esc(r.english)}</div>`
+    : (waitingEnglish ? `<div class="en-wait" id="res-en">英文翻譯中…</div>`
+                      : `<div class="en-main" id="res-en"></div>`);
   showFloat();
   resultContent.innerHTML=`
     <div class="zh-line">${esc(r.chinese)}</div>
     <div class="jp-main">${esc(r.japanese)}</div>
+    ${enHtml}
     ${readHtml}
     <div class="result-btns">
       <button id="speak-again">
@@ -779,10 +824,18 @@ function renderResult(r){
   document.getElementById("speak-again").onclick=()=>speak(r.japanese);
   const cb=document.getElementById("copy-btn");
   cb.onclick=()=>{
-    navigator.clipboard.writeText(r.japanese);
+    const txt=r.english?`${r.japanese}\n${r.english}`:r.japanese;
+    navigator.clipboard.writeText(txt);
     cb.classList.add("copied"); cb.textContent="已複製";
     setTimeout(()=>{cb.classList.remove("copied");cb.textContent="複製";},1500);
   };
+}
+function fillResultEnglish(id,english){
+  if(currentResultId!==id) return;
+  const el=document.getElementById("res-en");
+  if(!el) return;
+  el.className="en-main";
+  el.textContent=english;
 }
 
 /* ========== 主流程 ========== */
@@ -792,10 +845,11 @@ async function doTranslate(text){
   resultContent.innerHTML=`<div class="spinner"><div class="spin-circle"></div><span>翻譯中…</span></div>`;
   errorBox.style.display="none";
   translateBtn.disabled=true;
+  let item=null;
   try{
-    const japanese=await translateZhJa(text);
-    const item={chinese:text,japanese,tone:selectedTone,id:Date.now()};
-    renderResult(item);
+    const japanese=applyTone(await translateOne(text,"zh|ja"),selectedTone);
+    item={chinese:text,japanese,english:"",tone:selectedTone,id:Date.now()};
+    renderResult(item,true);
     speak(japanese);
     addSentence(item);
   }catch(e){
@@ -803,6 +857,18 @@ async function doTranslate(text){
     showError("翻譯失敗，請檢查網路後再試一次。");
   }
   translateBtn.disabled=false;
+  // 英文後補：日語先出來，學生不用等
+  if(item){
+    try{
+      const english=(await translateOne(text,"zh|en")).trim();
+      item.english=english;
+      saveSentences(); renderSentences();
+      fillResultEnglish(item.id,english);
+      if(prompter.classList.contains("show")) paintPrompter();
+    }catch(e){
+      fillResultEnglish(item.id,"");
+    }
+  }
 }
 inputEl.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();doTranslate(inputEl.value);}
@@ -838,10 +904,11 @@ document.getElementById("export-btn").addEventListener("click",()=>{
   if(!sentences.length){ showError("沒有可匯出的句子。"); return; }
   const now=new Date();
   const stamp=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
-  let txt=`中日語音翻譯 句子清單\n匯出日期：${stamp}\n共 ${sentences.length} 句\n${"=".repeat(30)}\n\n`;
+  let txt=`中日英翻譯 句子清單\n匯出日期：${stamp}\n共 ${sentences.length} 句\n${"=".repeat(30)}\n\n`;
   sentences.forEach((h,i)=>{
     const tc=TONES[h.tone]||TONES.polite;
-    txt+=`${i+1}. 【${tc.name}】\n中文：${h.chinese}\n日語：${h.japanese}\n\n`;
+    txt+=`${i+1}. 【${tc.name}】\n中文：${h.chinese}\n日語：${h.japanese}\n`;
+    txt+=`英文：${h.english||"（無）"}\n\n`;
   });
   const blob=new Blob([txt],{type:"text/plain;charset=utf-8"});
   const url=URL.createObjectURL(blob);
@@ -870,15 +937,18 @@ fileInput.addEventListener("change",e=>{
 async function batchTranslate(content){
   const lines=content.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>0);
   if(!lines.length){ showError("檔案沒有可翻譯的內容。"); return; }
-  if(lines.length>50){ showError("一次最多 50 行，請分批上傳。"); return; }
+  if(lines.length>30){ showError("加上英文後一次最多 30 行，請分批上傳。"); return; }
   uploadBtn.disabled=true;
   batchProgress.style.display="block";
   let done=0,failed=0;
   for(const line of lines){
     batchText.textContent=`翻譯中… (${done+1}/${lines.length})`;
     try{
-      const japanese=await translateZhJa(line);
-      addSentence({chinese:line,japanese,tone:selectedTone,id:Date.now()+done});
+      const japanese=applyTone(await translateOne(line,"zh|ja"),selectedTone);
+      await new Promise(r=>setTimeout(r,1200));
+      let english="";
+      try{ english=(await translateOne(line,"zh|en")).trim(); }catch(e){}
+      addSentence({chinese:line,japanese,english,tone:selectedTone,id:Date.now()+done});
     }catch(e){ failed++; }
     done++;
     batchBar.style.width=(done/lines.length*100)+"%";
