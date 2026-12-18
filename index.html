@@ -6,10 +6,10 @@
 <title>中日語音翻譯</title>
 <!-- ============================================
   中日英語音翻譯 APP
-  版本 v2.3.0 ／ 2026-12-18
+  版本 v2.3.1 ／ 2026-12-18
   英文對照（中→日、中→英各一次翻譯）
   提示機採「一頁三語」：中文給自己、日英給對方
-  本版：日英字級隨句子長度自動放大、給對方看區塊撐滿、平板寬度改雙欄
+  本版：日英字級量測框高自動撐滿、給對方看區塊撐滿、平板寬度改雙欄
   詳細改動請見「部署指南.md」與「開發備忘.md」
 ============================================= -->
 <style>
@@ -419,7 +419,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     </div>
 
     <div class="set-block" style="padding-bottom:0">
-      <div style="font-size:12px;color:var(--text3);text-align:center">版本 v2.3.0 ／ 2026-12-18</div>
+      <div style="font-size:12px;color:var(--text3);text-align:center">版本 v2.3.1 ／ 2026-12-18</div>
     </div>
   </div>
 </div>
@@ -520,9 +520,9 @@ function showError(msg){errorBox.textContent=msg;errorBox.style.display="block";
 let hideTimer=null;
 function showFloat(){ clearTimeout(hideTimer); resultFloat.classList.add("show"); }
 function hideFloat(){ clearTimeout(hideTimer); resultFloat.classList.remove("show"); }
-function autoHideResult(){
+function autoHideResult(ms){
   clearTimeout(hideTimer);
-  hideTimer=setTimeout(()=>resultFloat.classList.remove("show"),2500);
+  hideTimer=setTimeout(()=>resultFloat.classList.remove("show"), ms||2500);
 }
 
 /* ========== 設定 ========== */
@@ -624,14 +624,27 @@ function closePrompter(){
   prompter.classList.remove("show");
   speechSynthesis.cancel();
 }
-/* 字級隨句子長度自動放大：短句放很大，長句自動縮小以免溢出。
-   同時用 vw 設上限，避免窄螢幕被撐破。 */
-function jpFontSize(len){
-  if(len<=8) return 76;
-  if(len<=14) return 64;
-  if(len<=26) return 52;
-  if(len<=36) return 44;
-  return 36;
+/* 日英字級：實際量測「給對方看」框的可用高度，用二分逼近找出放得下的最大字級。
+   只在換句或轉向時跑約 7 次版面計算，低階平板也不會卡。 */
+const JP_MIN=24, JP_MAX=110;
+function fitOtherText(){
+  const box=document.querySelector(".pr-other");
+  const jpEl=document.getElementById("pr-jp");
+  const enEl=document.getElementById("pr-en");
+  if(!box||!jpEl) return;
+  const apply=px=>{
+    jpEl.style.fontSize=px+"px";
+    enEl.style.fontSize=Math.max(15,Math.round(px*0.42))+"px";
+  };
+  if(box.clientHeight<40){ apply(36); return; }   // 還沒算出版面時的保險值
+  let lo=JP_MIN, hi=JP_MAX, best=JP_MIN;
+  while(lo<=hi){
+    const mid=Math.floor((lo+hi)/2);
+    apply(mid);
+    if(box.scrollHeight<=box.clientHeight){ best=mid; lo=mid+1; }
+    else hi=mid-1;
+  }
+  apply(best);
 }
 function zhFontSize(len){
   if(len<=12) return 30;
@@ -650,16 +663,19 @@ function paintPrompter(){
   jpEl.textContent=s.japanese;
   enEl.textContent=s.english||"";
 
-  const jpPx=jpFontSize(s.japanese.length);
-  const enPx=Math.max(18,Math.min(32,Math.round(jpPx*0.45)));
-  const zhPx=zhFontSize(s.chinese.length);
-  jpEl.style.fontSize=`min(${jpPx}px, 11vw)`;
-  enEl.style.fontSize=`min(${enPx}px, 6vw)`;
-  zhEl.style.fontSize=`min(${zhPx}px, 5.5vw)`;
+  zhEl.style.fontSize=`min(${zhFontSize(s.chinese.length)}px, 5.5vw)`;
+  fitOtherText();
 
   document.getElementById("pr-prev").disabled=(prIndex===0);
   document.getElementById("pr-next").disabled=(prIndex===sentences.length-1);
 }
+// 轉向或視窗改變時重新算字級
+let fitTimer=null;
+window.addEventListener("resize",()=>{
+  if(!prompter.classList.contains("show")) return;
+  clearTimeout(fitTimer);
+  fitTimer=setTimeout(fitOtherText,150);
+});
 document.getElementById("start-prompter").addEventListener("click",()=>openPrompter(0));
 document.getElementById("pr-close").addEventListener("click",closePrompter);
 document.getElementById("pr-prev").addEventListener("click",()=>{
@@ -858,6 +874,8 @@ function renderResult(r,waitingEnglish){
     : (waitingEnglish ? `<div class="en-wait" id="res-en">英文翻譯中…</div>`
                       : `<div class="en-main" id="res-en"></div>`);
   showFloat();
+  // 保險：若裝置沒有日語語音，speak 的 onend 不會觸發，9 秒後仍自動收起
+  autoHideResult(9000);
   resultContent.innerHTML=`
     <div class="zh-line">${esc(r.chinese)}</div>
     <div class="jp-main">${esc(r.japanese)}</div>
